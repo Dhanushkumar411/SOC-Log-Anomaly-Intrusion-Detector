@@ -1,0 +1,19 @@
+[project]
+name = "sentinellog"
+version = "1.0.0"
+description = "SOC Log Anomaly & Intrusion Detector with MITRE ATT&CK rules and statistical anomaly detection"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "Flask>=3.0.0,<4.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-v"

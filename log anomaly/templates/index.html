@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelLog — SOC Log Anomaly & Intrusion Detector</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">SL</div>
+      <div>
+        <h1>SentinelLog <span class="tag">SOC · Detection Engineering</span></h1>
+        <p class="subtitle">Multi-Format Log Parser · MITRE ATT&amp;CK Rule Engine · Statistical Anomaly Detector</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="ruleCountBadge" class="pill pill-info">Loading rules…</span>
+      <button id="exportJsonBtn" class="btn btn-secondary" disabled>Export JSON</button>
+      <button id="exportCsvBtn" class="btn btn-secondary" disabled>Export Alerts CSV</button>
+      <button id="analyzeBtn" class="btn btn-primary">Run Detection</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Ingestion & Tuning Panel -->
+    <section class="panel ingestion-panel">
+      <div class="panel-header">
+        <h2>1. Log Ingestion &amp; Detection Tuning</h2>
+        <div id="scenarioButtons" class="scenario-pills"></div>
+      </div>
+
+      <div class="ingestion-grid">
+        <div class="log-input-col">
+          <div class="input-toolbar">
+            <label class="file-upload-btn">
+              <input id="fileInput" type="file" accept=".log,.txt,.json,.jsonl,.csv" hidden />
+              Upload Log File
+            </label>
+            <span id="fileNameLabel" class="muted">Or paste raw SSH / Nginx / Firewall / CloudTrail JSON logs below</span>
+            <button id="clearLogsBtn" class="btn btn-ghost btn-sm">Clear</button>
+          </div>
+          <textarea
+            id="logTextarea"
+            spellcheck="false"
+            placeholder="Paste raw logs or select a built-in SOC attack scenario above..."
+          ></textarea>
+        </div>
+
+        <aside class="tuning-col">
+          <h3>Detection Parameters</h3>
+          <div class="form-group">
+            <label for="formatSelect">Log Format</label>
+            <select id="formatSelect">
+              <option value="auto">Auto-Detect (Mixed Sources)</option>
+              <option value="auth">SSH / Linux Auth (syslog)</option>
+              <option value="web">Web Access (Nginx / Apache)</option>
+              <option value="firewall">Firewall / Network Flows</option>
+              <option value="json">JSON / CloudTrail Audit</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="zscoreInput">Z-Score Spike Threshold</label>
+              <input id="zscoreInput" type="number" step="0.1" min="1.0" max="10.0" value="2.5" />
+            </div>
+            <div class="form-group">
+              <label for="entropyInput">Entropy Threshold (bits)</label>
+              <input id="entropyInput" type="number" step="0.1" min="2.5" max="7.0" value="4.2" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="bucketInput">Time Bucket (mins)</label>
+              <input id="bucketInput" type="number" step="1" min="1" max="60" value="1" />
+            </div>
+            <div class="form-group">
+              <label for="allowlistInput">Allowlist IP / CIDR</label>
+              <input id="allowlistInput" type="text" placeholder="e.g. 10.10.1.0/24" />
+            </div>
+          </div>
+
+          <div class="tuning-hint">
+            <strong>Tip:</strong> Try adding <code>10.10.1.0/24</code> or disabling individual rules in the <em>Detection Rules</em> tab to test false-positive suppression.
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- KPI Summary Row -->
+    <section class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card">
+        <span class="kpi-label">Analyzed Events</span>
+        <strong class="kpi-value" id="kpiEvents">—</strong>
+        <span class="kpi-sub" id="kpiParseRate">Waiting for run</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Correlated Incidents</span>
+        <strong class="kpi-value" id="kpiIncidents">—</strong>
+        <span class="kpi-sub">Multi-signal kill chains</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Rule Alerts</span>
+        <strong class="kpi-value" id="kpiAlerts">—</strong>
+        <span class="kpi-sub">MITRE ATT&amp;CK mapped</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Statistical Anomalies</span>
+        <strong class="kpi-value" id="kpiAnomalies">—</strong>
+        <span class="kpi-sub">Z-Score · Entropy · C2</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Peak Entity Risk</span>
+        <strong class="kpi-value" id="kpiPeakRisk">—</strong>
+        <span class="kpi-sub">0–100 composite score</span>
+      </div>
+    </section>
+
+    <!-- Visual Analytics Row -->
+    <section class="analytics-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Event Timeline &amp; Z-Score Spikes</h2>
+          <span class="legend">
+            <i class="dot dot-normal"></i> Normal Bucket
+            <i class="dot dot-anomaly"></i> Anomaly Spike
+          </span>
+        </div>
+        <div id="timelineChart" class="chart-box">
+          <p class="empty-state">Run detection to render event volume timeline.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>MITRE Tactics &amp; Risk Leaderboard</h2>
+        </div>
+        <div id="tacticsAndLeaderboard" class="split-viz">
+          <p class="empty-state">Run detection to view tactic breakdown and risky entities.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Triage Tabs -->
+    <section class="panel triage-panel">
+      <div class="tabs-bar">
+        <button class="tab-btn active" data-tab="incidents">Correlated Incidents <span class="tab-count" id="cntIncidents">0</span></button>
+        <button class="tab-btn" data-tab="alerts">Detection Alerts <span class="tab-count" id="cntAlerts">0</span></button>
+        <button class="tab-btn" data-tab="anomalies">Statistical Anomalies <span class="tab-count" id="cntAnomalies">0</span></button>
+        <button class="tab-btn" data-tab="rules">Detection Rules &amp; Tuning <span class="tab-count" id="cntRules">0</span></button>
+        <button class="tab-btn" data-tab="events">Parsed Events <span class="tab-count" id="cntEvents">0</span></button>
+      </div>
+
+      <div class="triage-toolbar">
+        <input id="searchFilter" type="search" placeholder="Filter by IP, MITRE ID, rule, path, or message..." />
+        <select id="severityFilter">
+          <option value="ALL">All Severities</option>
+          <option value="CRITICAL">CRITICAL</option>
+          <option value="HIGH">HIGH</option>
+          <option value="MEDIUM">MEDIUM</option>
+          <option value="LOW">LOW</option>
+        </select>
+      </div>
+
+      <div id="tabContent" class="tab-content"></div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
